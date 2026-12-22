@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.mtn.ussd</groupId>
+        <artifactId>mtn-ussd-140</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>ussd-service</artifactId>
+    <name>USSD Service</name>
+    <description>
+        Handles the *140# USSD menu flow:
+        - Manages Categories (e.g. "Airtime", "Data", "Voice Bundles")
+        - Manages Products inside each category (e.g. "1GB for 1000 RWF")
+        - Handles the step-by-step USSD session when a user dials *140#
+        - Calls payment-service when user wants to buy a product
+        - Uses JWT from auth-service to protect admin endpoints
+    </description>
+
+    <dependencies>
+
+        <!--
+            Spring Security: needed to validate JWT tokens from auth-service.
+            When an admin calls POST /categories, we check their token.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- JWT library for reading and validating tokens -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.11.5</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.11.5</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.11.5</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+            Spring WebClient: used to make HTTP calls to payment-service.
+            When a user selects a product to buy, we call payment-service.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

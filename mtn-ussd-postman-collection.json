@@ -1,0 +1,776 @@
+{
+  "info": {
+    "name": "MTN USSD *140# - Full Test Collection",
+    "_postman_id": "mtn-ussd-140-collection",
+    "description": "Complete test collection for all 3 microservices.\n\nTEST ORDER:\n1. Auth Service (register + login)\n2. USSD Service (create categories + products as admin)\n3. USSD Menu (simulate *140# dial flow)\n4. Payment Service (check transaction history)\n\nIMPORTANT: Run the requests IN ORDER. The token from step 1 is saved automatically and used in all admin requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "adminToken",
+      "value": "",
+      "description": "JWT token for the admin user — filled automatically after login"
+    },
+    {
+      "key": "sessionId",
+      "value": "TEST-SESSION-001",
+      "description": "USSD session ID — keep this the same throughout one USSD flow"
+    },
+    {
+      "key": "langTestSession",
+      "value": "",
+      "description": "Auto-generated session ID for language switching test 6a/6b"
+    },
+    {
+      "key": "langTestSession2",
+      "value": "",
+      "description": "Auto-generated session ID for language switching test 6c/6d"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - AUTH SERVICE (port 8081)",
+      "item": [
+        {
+          "name": "1a. Health Check",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8081/auth/health",
+            "description": "Quick check that Auth Service is running. Should return 200 OK."
+          }
+        },
+        {
+          "name": "1b. Register Admin User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Automatically save the token so all future requests use it",
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "    pm.collectionVariables.set('adminToken', json.token);",
+                  "    console.log('✅ Admin token saved!');",
+                  "} else {",
+                  "    console.log('❌ No token in response — check the request body');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\":    \"MTN Admin\",\n  \"phoneNumber\": \"+250780000001\",\n  \"email\":       \"admin@mtn.com\",\n  \"password\":    \"admin123\",\n  \"role\":        \"ADMIN\"\n}"
+            },
+            "url": "http://localhost:8081/auth/register",
+            "description": "Creates an ADMIN user. The token is saved automatically to the collection variable 'adminToken'.\n\nExpected response: 201 Created with a JWT token."
+          }
+        },
+        {
+          "name": "1c. Register Customer User",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\":    \"John Customer\",\n  \"phoneNumber\": \"+250780000005\",\n  \"email\":       \"john@example.com\",\n  \"password\":    \"customer123\",\n  \"role\":        \"CUSTOMER\"\n}"
+            },
+            "url": "http://localhost:8081/auth/register",
+            "description": "Creates a CUSTOMER user. Customers can use the USSD menu but cannot manage categories or products.\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "1d. Login as Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "    pm.collectionVariables.set('adminToken', json.token);",
+                  "    console.log('✅ Admin token refreshed!');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"+250780000001\",\n  \"password\":    \"admin123\"\n}"
+            },
+            "url": "http://localhost:8081/auth/login",
+            "description": "Login with the admin account. Token is saved automatically.\n\nExpected: 200 OK with token"
+          }
+        },
+        {
+          "name": "1e. Login as Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"+250780000005\",\n  \"password\":    \"customer123\"\n}"
+            },
+            "url": "http://localhost:8081/auth/login",
+            "description": "Login as a customer — just to verify it works.\n\nExpected: 200 OK with token"
+          }
+        },
+        {
+          "name": "1f. Try Register with Duplicate Phone (should FAIL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\":    \"Duplicate User\",\n  \"phoneNumber\": \"+250780000001\",\n  \"email\":       \"different@email.com\",\n  \"password\":    \"test123\",\n  \"role\":        \"CUSTOMER\"\n}"
+            },
+            "url": "http://localhost:8081/auth/register",
+            "description": "Should return 500 with 'Phone number already registered' message.\n\nThis tests that our duplicate-check works correctly."
+          }
+        },
+        {
+          "name": "1g. Try Login with Wrong Password (should FAIL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"+250780000001\",\n  \"password\":    \"wrongpassword\"\n}"
+            },
+            "url": "http://localhost:8081/auth/login",
+            "description": "Should return 500 with 'Incorrect password' message."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - USSD SERVICE - Categories (port 8082)",
+      "item": [
+        {
+          "name": "2a. Health Check",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/ussd/health",
+            "description": "Check USSD Service is running. Expected: 200 OK"
+          }
+        },
+        {
+          "name": "2b. Create Category - Airtime",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"Airtime\",\n  \"description\":  \"Buy airtime for yourself or others\",\n  \"displayOrder\": 1,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/categories",
+            "description": "Creates the 'Airtime' category.\nRequires the admin JWT token (sent automatically from variable).\n\nExpected: 201 Created\nNote the 'id' in the response — you'll need it when creating products."
+          }
+        },
+        {
+          "name": "2c. Create Category - Data Bundles",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"Data Bundles\",\n  \"description\":  \"Internet data packages for all needs\",\n  \"displayOrder\": 2,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/categories",
+            "description": "Creates 'Data Bundles' category.\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "2d. Create Category - Voice Bundles",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"Voice Bundles\",\n  \"description\":  \"Talk minutes for local and international calls\",\n  \"displayOrder\": 3,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/categories",
+            "description": "Creates 'Voice Bundles' category.\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "2e. Get All Active Categories (Public)",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/categories",
+            "description": "Lists all active categories — this is what appears in the *140# main menu.\nNo token required.\n\nExpected: 200 OK with list of 3 categories"
+          }
+        },
+        {
+          "name": "2f. Get One Category by ID",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/categories/1",
+            "description": "Get the category with ID 1 (Airtime).\n\nExpected: 200 OK with category details"
+          }
+        },
+        {
+          "name": "2g. Update a Category",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"Airtime Top-Up\",\n  \"description\":  \"Buy airtime instantly\",\n  \"displayOrder\": 1,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/categories/1",
+            "description": "Update category 1 — rename Airtime to 'Airtime Top-Up'.\n\nExpected: 200 OK with updated category"
+          }
+        },
+        {
+          "name": "2h. Try Create Category WITHOUT Token (should FAIL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hacker Category\"\n}"
+            },
+            "url": "http://localhost:8082/categories",
+            "description": "No Authorization header — should be blocked.\n\nExpected: 401 Unauthorized or 403 Forbidden\nThis confirms our security is working."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 - USSD SERVICE - Products (port 8082)",
+      "item": [
+        {
+          "name": "3a. Create Product - 500 RWF Airtime",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"500 RWF Airtime\",\n  \"description\":  \"500 RWF airtime credited instantly\",\n  \"price\":        500.00,\n  \"validity\":     \"No expiry\",\n  \"categoryId\":   1,\n  \"displayOrder\": 1,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products",
+            "description": "Create a 500 RWF airtime product in category 1 (Airtime).\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "3b. Create Product - 1000 RWF Airtime",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"1000 RWF Airtime\",\n  \"description\":  \"1000 RWF airtime credited instantly\",\n  \"price\":        1000.00,\n  \"validity\":     \"No expiry\",\n  \"categoryId\":   1,\n  \"displayOrder\": 2,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products",
+            "description": "Create 1000 RWF airtime product.\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "3c. Create Product - 500MB Data Bundle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"500MB Data Bundle\",\n  \"description\":  \"500MB valid for 7 days\",\n  \"price\":        500.00,\n  \"validity\":     \"7 days\",\n  \"dataSize\":     \"500MB\",\n  \"categoryId\":   2,\n  \"displayOrder\": 1,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products",
+            "description": "Create a 500MB data bundle in category 2 (Data Bundles).\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "3d. Create Product - 1GB Data Bundle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"1GB Data Bundle\",\n  \"description\":  \"1GB valid for 30 days\",\n  \"price\":        1000.00,\n  \"validity\":     \"30 days\",\n  \"dataSize\":     \"1GB\",\n  \"categoryId\":   2,\n  \"displayOrder\": 2,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products",
+            "description": "Create a 1GB data bundle in category 2 (Data Bundles).\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "3e. Create Product - 5GB Data Bundle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"5GB Data Bundle\",\n  \"description\":  \"5GB valid for 30 days\",\n  \"price\":        3500.00,\n  \"validity\":     \"30 days\",\n  \"dataSize\":     \"5GB\",\n  \"categoryId\":   2,\n  \"displayOrder\": 3,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products",
+            "description": "Create 5GB data bundle.\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "3f. Create Product - Voice Bundle 60 Minutes",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"60 Minutes Bundle\",\n  \"description\":  \"60 minutes of local calls\",\n  \"price\":        800.00,\n  \"validity\":     \"7 days\",\n  \"categoryId\":   3,\n  \"displayOrder\": 1,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products",
+            "description": "Create a 60 minutes voice bundle in category 3.\n\nExpected: 201 Created"
+          }
+        },
+        {
+          "name": "3g. Get Products by Category (category 2 = Data Bundles)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8082/products?categoryId=2",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8082",
+              "path": ["products"],
+              "query": [{ "key": "categoryId", "value": "2" }]
+            },
+            "description": "Get all active products in Data Bundles (category 2).\nNo token required.\n\nExpected: 200 OK with list of data products"
+          }
+        },
+        {
+          "name": "3h. Update a Product",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\":         \"1GB Data Bundle\",\n  \"description\":  \"1GB valid for 30 days — Best Value!\",\n  \"price\":        950.00,\n  \"validity\":     \"30 days\",\n  \"dataSize\":     \"1GB\",\n  \"categoryId\":   2,\n  \"displayOrder\": 2,\n  \"active\":       true\n}"
+            },
+            "url": "http://localhost:8082/products/4",
+            "description": "Update product 4 (1GB bundle) — change price to 950 RWF.\n\nExpected: 200 OK with updated product"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 - USSD MENU SIMULATION (*140# flow)",
+      "item": [
+        {
+          "name": "4a. User Dials *140# (New Session)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "if (body.newSession === true) {",
+                  "  pm.collectionVariables.set('sessionId', 'S-' + Date.now());",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{sessionId}}\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"\",\n  \"newSession\":  true\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "HOW TO USE THIS REQUEST:\n\nDial *140# (new session):\n  Set newSession = true, input = \"\"\n  → a new sessionId is generated automatically and saved to {{sessionId}}\n\nContinue navigating (e.g. press 'n' for next page, '1' for a category):\n  Set newSession = false, input = \"n\" (or whichever key you want to press)\n  → the same {{sessionId}} is reused — the session is NOT lost\n\nWhen continueSession = false in the response:\n  The session has ended. Set newSession = true and input = \"\" to dial again."
+          }
+        },
+        {
+          "name": "4b. User Presses 2 (Selects Data Bundles)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{sessionId}}\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"2\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "--- STEP 2 ---\nUser pressed 2 to select 'Data Bundles'.\n\nExpected response:\n{\n  \"message\": \"Data Bundles\\n─────────────────\\n1. 500MB Data Bundle - 500.00 RWF (7 days)\\n2. 1GB Data Bundle - 950.00 RWF (30 days)\\n3. 5GB Data Bundle - 3500.00 RWF (30 days)\\n─────────────────\\n0. Back\",\n  \"continueSession\": true\n}"
+          }
+        },
+        {
+          "name": "4c. User Presses 2 (Selects 1GB Bundle)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{sessionId}}\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"2\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "--- STEP 3 ---\nUser pressed 2 to select '1GB Data Bundle'.\n\nExpected response:\n{\n  \"message\": \"Confirm Purchase\\n─────────────────\\n1GB Data Bundle\\nPrice: 950.00 RWF\\nValid: 30 days\\n─────────────────\\n1. Confirm\\n2. Cancel\",\n  \"continueSession\": true\n}"
+          }
+        },
+        {
+          "name": "4d. User Presses 1 (Confirms Purchase)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{sessionId}}\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"1\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "--- STEP 4 ---\nUser confirmed the purchase.\n\nExpected response:\n{\n  \"message\": \"✅ Success!\\n1GB Data Bundle has been activated.\\nAmount: 950.00 RWF\\nThank you for using MTN *140#!\",\n  \"continueSession\": false\n}\n\ncontinueSession = false means the session is now CLOSED."
+          }
+        },
+        {
+          "name": "4e. Test: Press 0 to Go Back",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"TEST-SESSION-002\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"\",\n  \"newSession\":  true\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "Start a NEW session (TEST-SESSION-002) to test the Back button.\nThen send input '0' to exit."
+          }
+        },
+        {
+          "name": "4f. Test: Press 0 to Exit",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{sessionId}}\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"0\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "--- User pressed 0 (Exit) ---\n\nExpected response:\n{\n  \"message\": \"Thank you for using MTN *140#. Goodbye! 👋\",\n  \"continueSession\": false\n}"
+          }
+        },
+        {
+          "name": "4g. Test: Invalid Input",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"TEST-SESSION-003\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"\",\n  \"newSession\":  true\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "Start session, then send an invalid input."
+          }
+        },
+        {
+          "name": "4h. Test: Send Invalid Input (99)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{sessionId}}\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"99\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "--- User typed an invalid number (99) ---\n\nExpected: Shows 'Invalid choice. Please try again.' and re-displays the main menu.\ncontinueSession = true (session stays open)"
+          }
+        },
+        {
+          "name": "4i. Test: User Cancels Purchase",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"TEST-SESSION-004\",\n  \"phoneNumber\": \"+250780000005\",\n  \"input\":       \"\",\n  \"newSession\":  true\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "Start a new session to test the Cancel flow.\nAfter this, run requests in this order:\n  1. This request (new session)\n  2. Press 1 (Airtime)\n  3. Press 1 (500 RWF Airtime)\n  4. Press 2 (Cancel)\n\nExpected on cancel: Goes back to product list."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 - LANGUAGE SWITCHING TESTS",
+      "item": [
+        {
+          "name": "6a. Start session (should be in Kinyarwanda by default)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('langTestSession', 'LANG-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "var body = pm.response.json();",
+                  "pm.test('Session continues', () => pm.expect(body.continueSession).to.be.true);",
+                  "pm.test('Welcome in Kinyarwanda', () => {",
+                  "    pm.expect(body.message).to.include('Murakaza neza');",
+                  "});",
+                  "pm.test('Header in Kinyarwanda', () => {",
+                  "    pm.expect(body.message).to.include('Kanda *140#');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{langTestSession}}\",\n  \"phoneNumber\": \"+250780000099\",\n  \"input\":       \"\",\n  \"newSession\":  true\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "New session for phone +250780000099 (never used before).\nExpected: welcome in Kinyarwanda, header 'Kanda *140#'."
+          }
+        },
+        {
+          "name": "6b. Press 9 (Change Language → English)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "var body = pm.response.json();",
+                  "pm.test('Session stays open', () => pm.expect(body.continueSession).to.be.true);",
+                  "pm.test('Confirmation in English', () => {",
+                  "    pm.expect(body.message).to.include('Language changed to English');",
+                  "});",
+                  "pm.test('Menu now in English', () => {",
+                  "    pm.expect(body.message).to.include('Welcome to MTN');",
+                  "});",
+                  "pm.test('Header now in English', () => {",
+                  "    pm.expect(body.message).to.include('Dial *140#');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{langTestSession}}\",\n  \"phoneNumber\": \"+250780000099\",\n  \"input\":       \"9\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "User presses 9 to toggle language from rw → en.\nExpected: confirmation 'Language changed to English', then main menu in English."
+          }
+        },
+        {
+          "name": "6c. New session — language must still be English",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('langTestSession2', 'LANG2-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "var body = pm.response.json();",
+                  "pm.test('Session continues', () => pm.expect(body.continueSession).to.be.true);",
+                  "pm.test('Welcome still in English after new session', () => {",
+                  "    pm.expect(body.message).to.include('Welcome to MTN');",
+                  "});",
+                  "pm.test('Header still in English', () => {",
+                  "    pm.expect(body.message).to.include('Dial *140#');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{langTestSession2}}\",\n  \"phoneNumber\": \"+250780000099\",\n  \"input\":       \"\",\n  \"newSession\":  true\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "Same phone number dials *140# again in a brand new session.\nExpected: language is remembered — welcome still in English."
+          }
+        },
+        {
+          "name": "6d. Press 9 again (Change Language → back to Kinyarwanda)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "var body = pm.response.json();",
+                  "pm.test('Session stays open', () => pm.expect(body.continueSession).to.be.true);",
+                  "pm.test('Confirmation in Kinyarwanda', () => {",
+                  "    pm.expect(body.message).to.include('Ururimi rwahinduwe');",
+                  "});",
+                  "pm.test('Menu back in Kinyarwanda', () => {",
+                  "    pm.expect(body.message).to.include('Murakaza neza');",
+                  "});",
+                  "pm.test('Header back in Kinyarwanda', () => {",
+                  "    pm.expect(body.message).to.include('Kanda *140#');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\":   \"{{langTestSession2}}\",\n  \"phoneNumber\": \"+250780000099\",\n  \"input\":       \"9\",\n  \"newSession\":  false\n}"
+            },
+            "url": "http://localhost:8082/ussd",
+            "description": "User presses 9 again — toggles en → rw.\nExpected: confirmation 'Ururimi rwahinduwe kuri Kinyarwanda', menu back in Kinyarwanda."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 - PAYMENT SERVICE (port 8083)",
+      "item": [
+        {
+          "name": "5a. Health Check",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8083/payments/health",
+            "description": "Check Payment Service is running.\n\nExpected: 200 OK"
+          }
+        },
+        {
+          "name": "5b. Check Payment History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8083/payments/history?phoneNumber=+250780000005",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8083",
+              "path": ["payments", "history"],
+              "query": [{ "key": "phoneNumber", "value": "+250780000005" }]
+            },
+            "description": "Get all payment transactions for the customer phone number.\n\nAfter running the USSD flow in section 4, you should see the successful transaction here.\n\nExpected: 200 OK with list of transactions"
+          }
+        },
+        {
+          "name": "5c. Get Transaction by Reference",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8083/payments/TXN-20261118-000001",
+            "description": "Get one transaction by its reference number.\n\nChange the reference number to match what was returned in your payment history.\n\nExpected: 200 OK with full transaction details"
+          }
+        },
+        {
+          "name": "5d. Process Payment Directly (Manual Test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"+250780000005\",\n  \"productId\":   4,\n  \"productName\": \"1GB Data Bundle\",\n  \"amount\":      950.00,\n  \"description\": \"Direct test payment\"\n}"
+            },
+            "url": "http://localhost:8083/payments/process",
+            "description": "Call the payment service directly — simulating what ussd-service does.\n\nExpected: 200 OK with status = SUCCESS\n(Amounts ≤ 50,000 RWF always succeed in simulation mode)"
+          }
+        },
+        {
+          "name": "5e. Process Payment - Large Amount (should FAIL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"+250780000005\",\n  \"productId\":   99,\n  \"productName\": \"Expensive Bundle\",\n  \"amount\":      75000.00,\n  \"description\": \"Testing payment failure\"\n}"
+            },
+            "url": "http://localhost:8083/payments/process",
+            "description": "Amount is 75,000 RWF which exceeds the 50,000 simulation limit.\n\nExpected: 200 OK but status = FAILED with message 'Payment failed. Please check your balance.'\n\nThe transaction is still recorded in the database as FAILED."
+          }
+        }
+      ]
+    }
+  ]
+}
