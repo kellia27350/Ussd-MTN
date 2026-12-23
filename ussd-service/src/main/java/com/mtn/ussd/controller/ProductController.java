@@ -10,18 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * REST API for products.
- *
- * PUBLIC:
- *   GET /products?categoryId={id}  — active products for a category
- *   GET /products/{id}             — one product
- *
- * ADMIN only:
- *   POST   /products
- *   PUT    /products/{id}
- *   DELETE /products/{id}
- */
+
 @RestController
 @RequestMapping("/products")
 public class ProductController {

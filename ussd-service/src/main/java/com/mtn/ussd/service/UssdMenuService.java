@@ -632,7 +632,6 @@ public class UssdMenuService {
         StringBuilder sb = new StringBuilder();
         sb.append(header(lang));
         sb.append(label(category.getName(), category.getNameEn(), lang)).append("\n");
-        sb.append("─────────────────\n");
         for (int i = 0; i < products.size(); i++) {
             Product p = products.get(i);
             sb.append(i + 1).append(". ");
@@ -647,7 +646,6 @@ public class UssdMenuService {
             }
             sb.append("\n");
         }
-        sb.append("─────────────────\n");
         sb.append(msgBack(lang));
         return sb.toString();
     }
@@ -659,13 +657,11 @@ public class UssdMenuService {
         StringBuilder sb = new StringBuilder();
         sb.append(header(lang));
         sb.append(msgConfirmTitle(lang)).append("\n");
-        sb.append("─────────────────\n");
         sb.append(label(product.getName(), product.getNameEn(), lang)).append("\n");
         sb.append(msgPrice(lang, product.getPrice())).append("\n");
         if (product.getValidity() != null) {
             sb.append(msgValidity(lang, product.getValidity())).append("\n");
         }
-        sb.append("─────────────────\n");
         sb.append(msgConfirmOption(lang));
         return sb.toString();
     }

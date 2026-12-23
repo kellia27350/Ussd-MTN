@@ -404,6 +404,22 @@
     },
     {
       "name": "4 - USSD MENU SIMULATION (*140# flow)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const res = pm.response.json();",
+              "const status = res.continueSession ? 'Session open' : 'Session ended';",
+              "pm.visualizer.set(",
+              "  '<pre style=\"font-size:16px;line-height:1.6;white-space:pre-wrap\">{{message}}\\n\\n[{{status}}]</pre>',",
+              "  { message: res.message, status: status }",
+              ");"
+            ]
+          }
+        }
+      ],
       "item": [
         {
           "name": "4a. User Dials *140# (New Session)",
@@ -557,6 +573,22 @@
     },
     {
       "name": "6 - LANGUAGE SWITCHING TESTS",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const res = pm.response.json();",
+              "const status = res.continueSession ? 'Session open' : 'Session ended';",
+              "pm.visualizer.set(",
+              "  '<pre style=\"font-size:16px;line-height:1.6;white-space:pre-wrap\">{{message}}\\n\\n[{{status}}]</pre>',",
+              "  { message: res.message, status: status }",
+              ");"
+            ]
+          }
+        }
+      ],
       "item": [
         {
           "name": "6a. Start session (should be in Kinyarwanda by default)",

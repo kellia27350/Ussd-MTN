@@ -13,24 +13,6 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-/**
- * ============================================================
- * SECURITY CONFIG — USSD SERVICE
- * ============================================================
- * This service does NOT manage users itself — that is auth-service's job.
- * We only validate JWT tokens that were issued by auth-service.
- *
- * Access rules:
- *   PUBLIC (no token needed):
- *     - POST /ussd          ← telecom gateway calls this
- *     - GET  /categories/** ← anyone can read categories
- *     - GET  /products/**   ← anyone can read products
- *
- *   ADMIN token required:
- *     - POST/PUT/DELETE /categories
- *     - POST/PUT/DELETE /products
- * ============================================================
- */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
@@ -93,18 +75,10 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * We must provide a UserDetailsService bean to prevent Spring Boot
-     * from auto-generating a random password and blocking all requests.
-     *
-     * This service does NOT use username/password login — authentication
-     * is handled entirely by JwtAuthFilter reading the Bearer token.
-     * This bean is just a placeholder to satisfy Spring Security's requirements.
-     */
+   
     @Bean
     public UserDetailsService userDetailsService() {
-        // Empty in-memory store — no actual users are managed here.
-        // Real user management lives in auth-service.
+    
         return new InMemoryUserDetailsManager();
     }
 }

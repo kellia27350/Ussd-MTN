@@ -3,15 +3,12 @@ package com.mtn.ussd.controller;
 import com.mtn.ussd.dto.UssdRequest;
 import com.mtn.ussd.dto.UssdResponse;
 import com.mtn.ussd.service.UssdMenuService;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-/**
- * Receives USSD key-press events from the telecom gateway
- * and returns the next screen to display on the user's phone.
- */
 @RestController
 @RequestMapping("/ussd")
 public class UssdController {
@@ -25,6 +22,12 @@ public class UssdController {
     @PostMapping
     public ResponseEntity<UssdResponse> handleUssd(@RequestBody UssdRequest request) {
         return ResponseEntity.ok(ussdMenuService.handleRequest(request));
+    }
+
+    @PostMapping(value = "/text", produces = MediaType.TEXT_PLAIN_VALUE)
+    public ResponseEntity<String> handleUssdText(@RequestBody UssdRequest request) {
+        UssdResponse response = ussdMenuService.handleRequest(request);
+        return ResponseEntity.ok(response.getMessage());
     }
 
     @GetMapping("/health")

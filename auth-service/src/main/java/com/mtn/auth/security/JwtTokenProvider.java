@@ -8,25 +8,6 @@ import org.springframework.stereotype.Component;
 import java.security.Key;
 import java.util.Date;
 
-/**
- * ============================================================
- * JWT TOKEN PROVIDER
- * ============================================================
- * This class handles everything related to JWT tokens.
- *
- * What is a JWT?
- *   JWT = JSON Web Token. It's like a digital ID card.
- *   - When you log in, we give you a JWT token.
- *   - Every time you make a request, you show us that token.
- *   - We verify the token to know who you are without hitting the database.
- *
- * A JWT has 3 parts separated by dots:
- *   header.payload.signature
- *   - header:    says what algorithm was used
- *   - payload:   contains your userId, role, expiry time
- *   - signature: proves the token hasn't been tampered with
- * ============================================================
- */
 @Component
 public class JwtTokenProvider {
 
@@ -37,10 +18,6 @@ public class JwtTokenProvider {
     @Value("${app.jwt.expiration-ms}")
     private long jwtExpirationMs;
 
-    /**
-     * Creates the signing key from our secret string.
-     * This key is used to both SIGN tokens we create and VERIFY tokens we receive.
-     */
     private Key getSigningKey() {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes());
     }
@@ -48,23 +25,23 @@ public class JwtTokenProvider {
     /**
      * GENERATE a new JWT token for a logged-in user.
      *
-     * @param userId      the user's database ID (stored inside the token)
-     * @param phoneNumber the user's phone number (stored inside the token)
+     * @param userId
+     * @param phoneNumber
      * @param role        the user's role: ADMIN or CUSTOMER
      * @return a JWT string like "eyJhbGci..."
      */
     public String generateToken(Long userId, String phoneNumber, String role) {
-        Date now    = new Date();
-        Date expiry = new Date(now.getTime() + jwtExpirationMs);  // 24 hours from now
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + jwtExpirationMs); // 24 hours from now
 
         return Jwts.builder()
-                .setSubject(phoneNumber)             // main identifier stored in the token
-                .claim("userId", userId)             // extra data: the user's DB id
-                .claim("role", role)                 // extra data: ADMIN or CUSTOMER
-                .setIssuedAt(now)                    // when the token was created
-                .setExpiration(expiry)               // when the token expires
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)  // sign it!
-                .compact();                          // build the final token string
+                .setSubject(phoneNumber)
+                .claim("userId", userId)
+                .claim("role", role)
+                .setIssuedAt(now)
+                .setExpiration(expiry)
+                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .compact();
     }
 
     /**
@@ -78,7 +55,7 @@ public class JwtTokenProvider {
             Jwts.parserBuilder()
                     .setSigningKey(getSigningKey())
                     .build()
-                    .parseClaimsJws(token);           // throws exception if invalid
+                    .parseClaimsJws(token); // throws exception if invalid
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             // Token is expired, malformed, or has wrong signature
@@ -86,10 +63,6 @@ public class JwtTokenProvider {
         }
     }
 
-    /**
-     * Extract the phone number from a valid JWT token.
-     * The phone number is stored in the "subject" field of the token.
-     */
     public String getPhoneNumberFromToken(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
@@ -99,9 +72,6 @@ public class JwtTokenProvider {
                 .getSubject();
     }
 
-    /**
-     * Extract the user ID from a valid JWT token.
-     */
     public Long getUserIdFromToken(String token) {
         Claims claims = Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
@@ -112,9 +82,6 @@ public class JwtTokenProvider {
         return claims.get("userId", Long.class);
     }
 
-    /**
-     * Extract the role (ADMIN/CUSTOMER) from a valid JWT token.
-     */
     public String getRoleFromToken(String token) {
         Claims claims = Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())

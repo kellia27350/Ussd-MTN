@@ -15,26 +15,7 @@ import java.io.IOException;
 import java.security.Key;
 import java.util.List;
 
-/**
- * ============================================================
- * JWT AUTHENTICATION FILTER
- * ============================================================
- * This filter runs on EVERY incoming HTTP request to ussd-service.
- * It checks whether the request has a valid JWT token in its header.
- *
- * How it works:
- * 1. Look for the "Authorization" header in the request
- * 2. It should look like: "Authorization: Bearer eyJhbGci..."
- * 3. Extract the token (remove the "Bearer " prefix)
- * 4. Verify the token is valid and not expired
- * 5. Extract the user's role from the token
- * 6. Tell Spring Security who is making the request
- *
- * If the token is missing or invalid, the request continues
- * but the user will be treated as anonymous (unauthenticated).
- * Protected endpoints will then return 401 Unauthorized.
- * ============================================================
- */
+
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final String jwtSecret;
@@ -88,8 +69,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
         } catch (JwtException e) {
-            // Token is expired, invalid, or tampered with — just continue without setting auth
-            // The endpoint's access control will reject the request
+            
             System.out.println("⚠️ Invalid JWT token: " + e.getMessage());
         }
 
